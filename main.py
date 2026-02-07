@@ -80,7 +80,7 @@ def main():
 
     model = YOLO("yolov8n.pt")
 
-    mp_pose = mp.solutions.pose
+    from mediapipe.python.solutions import pose as mp_pose
     pose = mp_pose.Pose(
         static_image_mode=False,
         model_complexity=1,

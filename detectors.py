@@ -24,7 +24,7 @@ class EarDetector:
         visibility_threshold: float = 0.5,
     ):
         self.visibility_threshold = visibility_threshold
-        mp_pose = mp.solutions.pose
+        from mediapipe.python.solutions import pose as mp_pose
         self.pose = mp_pose.Pose(
             static_image_mode=False,
             model_complexity=model_complexity,
