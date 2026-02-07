@@ -12,8 +12,8 @@ from events import Det
 Point = Tuple[int, int]
 
 
-class EarDetector:
-    """MediaPipe Pose wrapper that returns ear pixel coordinates when visible."""
+class PoseDetector:
+    """MediaPipe Pose wrapper that returns all required landmarks for the event engine."""
 
     def __init__(
         self,
@@ -33,25 +33,46 @@ class EarDetector:
             min_tracking_confidence=min_tracking_confidence,
         )
 
+    def detect(self, frame_rgb, frame_w: int, frame_h: int) -> Dict[str, Optional[Point]]:
+        res = self.pose.process(frame_rgb)
+        pts: Dict[str, Optional[Point]] = {
+            "left_ear": None, "right_ear": None,
+            "left_shoulder": None, "right_shoulder": None,
+            "left_wrist": None, "right_wrist": None,
+            "left_index": None, "right_index": None,
+        }
+
+        if not res.pose_landmarks:
+            return pts
+
+        lm = res.pose_landmarks.landmark
+        def get_pt(idx: int) -> Optional[Point]:
+            p = lm[idx]
+            if p.visibility > self.visibility_threshold:
+                return (int(p.x * frame_w), int(p.y * frame_h))
+            return None
+
+        # MediaPipe indices: ears: 7,8 | shoulders: 11,12 | wrists: 15,16 | index: 19,20
+        pts["left_ear"] = get_pt(7)
+        pts["right_ear"] = get_pt(8)
+        pts["left_shoulder"] = get_pt(11)
+        pts["right_shoulder"] = get_pt(12)
+        pts["left_wrist"] = get_pt(15)
+        pts["right_wrist"] = get_pt(16)
+        pts["left_index"] = get_pt(19)
+        pts["right_index"] = get_pt(20)
+        return pts
+
+
+class EarDetector:
+    """Legacy wrapper for backward compatibility or simple ear detection."""
+    def __init__(self, **kwargs):
+        self.detector = PoseDetector(**kwargs)
+
     def detect(self, frame_bgr, frame_w: int, frame_h: int) -> Tuple[Optional[Point], Optional[Point]]:
         rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
-        res = self.pose.process(rgb)
-
-        left_ear = None
-        right_ear = None
-
-        if res.pose_landmarks:
-            lm = res.pose_landmarks.landmark
-            # LEFT_EAR=7, RIGHT_EAR=8
-            le = lm[7]
-            re = lm[8]
-
-            if le.visibility > self.visibility_threshold:
-                left_ear = (int(le.x * frame_w), int(le.y * frame_h))
-            if re.visibility > self.visibility_threshold:
-                right_ear = (int(re.x * frame_w), int(re.y * frame_h))
-
-        return left_ear, right_ear
+        pts = self.detector.detect(rgb, frame_w, frame_h)
+        return pts["left_ear"], pts["right_ear"]
 
 
 class YoloDetector:
